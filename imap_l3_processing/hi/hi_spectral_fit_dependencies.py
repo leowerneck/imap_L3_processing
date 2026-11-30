@@ -24,7 +24,10 @@ class HiSpectralIndexDependencies(SpectralIndexDependencies):
         ) + dependencies.get_file_paths(source="hi", data_type="l3")
 
         if len(input_map_filenames) != 1:
-            raise ValueError("Missing Hi dependency.")
+            candidate_names = ", ".join(path.name for path in input_map_filenames)
+            raise ValueError(
+                f"Expected 1 input map, got {len(input_map_filenames)}: [{candidate_names}]"
+            )
 
         hi_l3_file = imap_data_access.download(input_map_filenames[0].name)
         return cls.from_file_paths(hi_l3_file)

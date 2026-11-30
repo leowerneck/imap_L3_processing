@@ -18,11 +18,11 @@ from imap_l3_processing.maps.map_models import (
 )
 from imap_l3_processing.maps.quality_flags import MapL3Flags
 
+MODULE = "imap_l3_processing.hi.hi_spectral_fit_dependencies"
+
 
 class TestHiSpectralFitDependencies(unittest.TestCase):
-    @patch(
-        "imap_l3_processing.hi.hi_spectral_fit_dependencies.RectangularIntensityMapData.read_from_path"
-    )
+    @patch(f"{MODULE}.RectangularIntensityMapData.read_from_path")
     def test_from_file_paths(self, mock_read_from_path):
         hi_l3 = Path("test_hi_l3_cdf.cdf")
 
@@ -33,10 +33,8 @@ class TestHiSpectralFitDependencies(unittest.TestCase):
         self.assertEqual(mock_read_from_path.call_count, 1)
         self.assertEqual(mock_read_from_path.return_value, result.map_data)
 
-    @patch("imap_l3_processing.hi.hi_spectral_fit_dependencies.imap_data_access.download")
-    @patch(
-        "imap_l3_processing.hi.hi_spectral_fit_dependencies.RectangularIntensityMapData.read_from_path"
-    )
+    @patch(f"{MODULE}.imap_data_access.download")
+    @patch(f"{MODULE}.RectangularIntensityMapData.read_from_path")
     def test_fetch_dependencies(self, mock_read_from_path, mock_download):
         file_name = "imap_hi_l3_h90-spx-h-hf-sp-full-hae-4deg-6mo_20250422_v001.cdf"
         ancillary_file = "imap_hi_ancillary_20250422_v001.dat"
@@ -50,14 +48,30 @@ class TestHiSpectralFitDependencies(unittest.TestCase):
         mock_read_from_path.assert_called_with(mock_download.return_value)
         self.assertEqual(mock_read_from_path.return_value, dependency.map_data)
 
-    def test_raises_value_error_if_instrument_doesnt_match(self):
-        file_name = "imap_lo_l3_h90-spx-h-hf-sp-full-hae-4deg-6mo_20250422_v001.cdf"
-        processing_input = ProcessingInputCollection(ScienceInput(file_name))
+    def test_raises_value_error_unless_exactly_one_hi_map(self):
+        first_hic_map = "imap_hi_l3_hic-ena-h-hf-sp-full-hae-6deg-1yr_20251225_v001.0005.cdf"
+        second_hic_map = "imap_hi_l3_hic-ena-h-hf-sp-full-hae-6deg-1yr_20260117_v001.0008.cdf"
+        cases = [
+            (
+                "no hi map",
+                ScienceInput("imap_lo_l3_h90-spx-h-hf-sp-full-hae-4deg-6mo_20250422_v001.cdf"),
+                "Expected 1 input map, got 0: []",
+            ),
+            (
+                "two hi maps",
+                ScienceInput(first_hic_map, second_hic_map),
+                f"Expected 1 input map, got 2: [{first_hic_map}, {second_hic_map}]",
+            ),
+        ]
+        for name, science_input, expected_message in cases:
+            with self.subTest(name), patch(f"{MODULE}.imap_data_access.download") as mock_download:
+                processing_input = ProcessingInputCollection(science_input)
 
-        with self.assertRaises(ValueError) as error:
-            _ = HiSpectralIndexDependencies.fetch_dependencies(processing_input)
+                with self.assertRaises(ValueError) as error:
+                    HiSpectralIndexDependencies.fetch_dependencies(processing_input)
 
-        self.assertEqual(str(error.exception), "Missing Hi dependency.")
+                self.assertEqual(expected_message, str(error.exception))
+                mock_download.assert_not_called()
 
     def test_fit_energy_ranges_returns_full_energy_range(self):
         energy = np.arange(1, 4)
