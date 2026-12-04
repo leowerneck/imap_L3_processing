@@ -10,8 +10,11 @@ from imap_data_access.processing_input import (
 )
 
 import imap_l3_data_processor
-from tests.integration.integration_test_helpers import mock_imap_data_access
-from tests.test_helpers import get_run_local_data_path, get_test_data_path
+from tests.integration.integration_test_helpers import (
+    get_integration_data_dir,
+    mock_imap_data_access,
+)
+from tests.test_helpers import get_test_data_path
 
 
 class HitProcessorIntegration(unittest.TestCase):
@@ -19,13 +22,10 @@ class HitProcessorIntegration(unittest.TestCase):
         self,
         mock_parse_cli_arguments: Mock,
         input_files: list[Path],
-        output_directory_name: str,
         descriptor: str,
         start_date: str,
     ) -> None:
-        output_path = get_run_local_data_path(output_directory_name)
-
-        with mock_imap_data_access(output_path, input_files):
+        with mock_imap_data_access(get_integration_data_dir(self), input_files):
             logging.basicConfig(
                 force=True,
                 level=logging.INFO,
@@ -69,7 +69,6 @@ class HitProcessorIntegration(unittest.TestCase):
         self._run_hit_l3_product(
             mock_parse_cli_arguments,
             input_files,
-            "hit_integration",
             "macropixel",
             "20260228",
         )
@@ -110,7 +109,6 @@ class HitProcessorIntegration(unittest.TestCase):
         self._run_hit_l3_product(
             mock_parse_cli_arguments,
             input_files,
-            "hit_direct_events_integration",
             "direct-events",
             "20100105",
         )

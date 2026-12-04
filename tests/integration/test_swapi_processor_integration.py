@@ -20,6 +20,7 @@ import sys
 import unittest
 from pathlib import Path
 from unittest import skipUnless
+from unittest.mock import patch
 
 import imap_data_access
 import numpy as np
@@ -29,7 +30,10 @@ from spacepy.pycdf import CDF
 
 import imap_l3_processing
 from imap_l3_processing.swapi.constants import SWAPI_COARSE_SWEEP_BINS
-from tests.integration.integration_test_helpers import stage_input_file
+from tests.integration.integration_test_helpers import (
+    get_integration_data_dir,
+    stage_input_file,
+)
 
 SWAPI_INTEGRATION_DATA_DIR = Path(__file__).parent / "test_data" / "swapi"
 
@@ -92,9 +96,10 @@ class SwapiProcessorIntegration(unittest.TestCase):
         }
 
         root_dir = Path(imap_l3_processing.__file__).parent.parent
-        os.chdir(root_dir)
-        data_dir = root_dir / "data"
-        imap_data_access.config["DATA_DIR"] = data_dir
+        data_dir = get_integration_data_dir(self)
+        data_dir_patcher = patch.dict(imap_data_access.config, {"DATA_DIR": data_dir})
+        data_dir_patcher.start()
+        self.addCleanup(data_dir_patcher.stop)
 
         dependency_filename = "imap_swapi_l3a_proton-sw_20260101_v001.json"
         stage_input_file(SWAPI_INTEGRATION_DATA_DIR / dependency_filename)
@@ -123,6 +128,7 @@ class SwapiProcessorIntegration(unittest.TestCase):
                 dependency_filename,
             ],
             check=False,
+            cwd=root_dir,
             env={**os.environ, "IMAP_DATA_DIR": str(data_dir)},
         )
 
@@ -213,9 +219,10 @@ class SwapiProcessorIntegration(unittest.TestCase):
         }
 
         root_dir = Path(imap_l3_processing.__file__).parent.parent
-        os.chdir(root_dir)
-        data_dir = root_dir / "data"
-        imap_data_access.config["DATA_DIR"] = data_dir
+        data_dir = get_integration_data_dir(self)
+        data_dir_patcher = patch.dict(imap_data_access.config, {"DATA_DIR": data_dir})
+        data_dir_patcher.start()
+        self.addCleanup(data_dir_patcher.stop)
 
         dependency_filename = "imap_swapi_l3a_alpha-sw_20260101_v001.json"
         stage_input_file(SWAPI_INTEGRATION_DATA_DIR / dependency_filename)
@@ -244,6 +251,7 @@ class SwapiProcessorIntegration(unittest.TestCase):
                 dependency_filename,
             ],
             check=False,
+            cwd=root_dir,
             env={**os.environ, "IMAP_DATA_DIR": str(data_dir)},
         )
 
@@ -296,9 +304,10 @@ class SwapiProcessorIntegration(unittest.TestCase):
         }
 
         root_dir = Path(imap_l3_processing.__file__).parent.parent
-        os.chdir(root_dir)
-        data_dir = root_dir / "data"
-        imap_data_access.config["DATA_DIR"] = data_dir
+        data_dir = get_integration_data_dir(self)
+        data_dir_patcher = patch.dict(imap_data_access.config, {"DATA_DIR": data_dir})
+        data_dir_patcher.start()
+        self.addCleanup(data_dir_patcher.stop)
 
         dependency_filename = "imap_swapi_l3a_pui-he_20260101_v001.json"
         stage_input_file(SWAPI_INTEGRATION_DATA_DIR / dependency_filename)
@@ -327,6 +336,7 @@ class SwapiProcessorIntegration(unittest.TestCase):
                 dependency_filename,
             ],
             check=False,
+            cwd=root_dir,
             env={**os.environ, "IMAP_DATA_DIR": str(data_dir)},
         )
 
@@ -360,9 +370,10 @@ class SwapiProcessorIntegration(unittest.TestCase):
         """
 
         root_dir = Path(imap_l3_processing.__file__).parent.parent
-        os.chdir(root_dir)
-        data_dir = root_dir / "data"
-        imap_data_access.config["DATA_DIR"] = data_dir
+        data_dir = get_integration_data_dir(self)
+        data_dir_patcher = patch.dict(imap_data_access.config, {"DATA_DIR": data_dir})
+        data_dir_patcher.start()
+        self.addCleanup(data_dir_patcher.stop)
 
         dependency_filename = "imap_swapi_l3b_combined_20260101_v001.json"
         stage_input_file(SWAPI_INTEGRATION_DATA_DIR / dependency_filename)
@@ -389,6 +400,7 @@ class SwapiProcessorIntegration(unittest.TestCase):
                 dependency_filename,
             ],
             check=False,
+            cwd=root_dir,
             env={**os.environ, "IMAP_DATA_DIR": str(data_dir)},
         )
 

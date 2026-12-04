@@ -108,8 +108,14 @@ float64...` or `spiceypy` errors like `SpiceNOLEAPSECONDS`/`SpiceMISSINGTIMEINFO
   ```
 
   A `failed to connect to the docker API` error from these tests means Docker is not running.
-- `pytest-xdist` is installed (`-n auto`), but is not currently used in CI or recommended locally,
-  as some tests are not yet safe to run in parallel (TODO).
+- `uv run pytest -n auto` runs the suite in parallel with `pytest-xdist`, and CI does the same.
+  Combine it with the Docker `-k` filter above when Docker is not available.
+- Each pytest process gets its own spacepy configuration directory through `tests/conftest.py`,
+  so parallel workers do not race on `~/.spacepy`, and test runs never rewrite your own
+  `~/.spacepy`.
+- Integration test outputs land in `run_local_input_data/integration/<method prefix>-<hash>/`,
+  one directory per test (see `get_integration_data_dir` in
+  `tests/integration/integration_test_helpers.py`).
 
 ### Linting
 

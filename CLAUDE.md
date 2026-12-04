@@ -65,6 +65,14 @@ uv run pytest -k "not test_l3bcde_first_time_processing and not test_l3bcde_auto
 
 A `failed to connect to the docker API` error from these tests means Docker is not running. Leave them skipped.
 
+The suite is safe to run in parallel with `pytest-xdist`, and CI does so:
+
+```bash
+uv run pytest -n auto
+```
+
+`tests/conftest.py` gives every pytest process its own spacepy configuration directory (via `SPACEPY`), so parallel workers never race on `~/.spacepy`. Tests must not write to shared paths (fixed file names, the cwd, or the package directory): use `with_tempdir`, `TempFileTestCase`, or `get_integration_data_dir(self)`.
+
 ## Linting and formatting
 
 ```bash
@@ -101,9 +109,9 @@ Read these before writing new tests so you reuse existing helpers instead of rei
 ### Base test cases
 
 - `tests/spice_test_case.py` — `SpiceTestCase` furnishes the local SPICE kernels in `setUpClass` and clears them in `tearDownClass`.
-- `tests/temp_file_test_case.py` — `TempFileTestCase` creates and removes `tests/temp_test_files/` around each test.
+- `tests/temp_file_test_case.py` — `TempFileTestCase` creates a unique temporary directory per test (`self.temp_directory`) and removes it afterwards.
 
 ### Builders and integration helpers
 
 - `tests/maps/test_builders.py` — factories for map domain objects (`create_intensity_map_data`, rectangular/HEALPix map data, pointing sets, GLOWS L3e inputs).
-- `tests/integration/integration_test_helpers.py` — `mock_imap_data_access`, `ImapQueryPatcher`, `RequestsGetPatcher`, `stage_input_file`, `create_metakernel`, and `run_istp_compliance_check` for end-to-end processor tests.
+- `tests/integration/integration_test_helpers.py` — `mock_imap_data_access`, `ImapQueryPatcher`, `RequestsGetPatcher`, `stage_input_file`, `create_metakernel`, and `run_istp_compliance_check` for end-to-end processor tests. `get_integration_data_dir(self)` (name built by `integration_test_dir_name`) gives each integration test its own persistent `DATA_DIR` at `run_local_input_data/integration/<method prefix>-<hash>/`; pass it to `mock_imap_data_access` instead of a shared directory.

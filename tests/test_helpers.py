@@ -1,12 +1,15 @@
 import json
 import os
+import sys
 import tempfile
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, fields
 from datetime import datetime, timedelta
 from functools import wraps
 from pathlib import Path
-from typing import TypeVar
+from typing import IO, TypeVar
 from unittest import SkipTest
 from unittest.mock import Mock
 
@@ -23,6 +26,11 @@ from imap_l3_processing.swe.l3.science.moment_calculations import (
     MomentFitResults,
     Moments,
 )
+
+if sys.platform == "win32":
+    import msvcrt
+else:
+    import fcntl
 
 run_local_data_path = Path(tests.__file__).parent.parent / "run_local_input_data"
 
@@ -319,6 +327,58 @@ def create_mock_version_map(
     return VersionMap({descriptor: Version(major_version, minor_version)})
 
 
+PERIODICALLY_RUN_TESTS_PATH = Path(__file__).parent / "periodically_run_tests.json"
+PERIODICALLY_RUN_TESTS_LOCK_PATH = PERIODICALLY_RUN_TESTS_PATH.with_name(
+    "periodically_run_tests.json.lock"
+)
+
+
+def _acquire_file_lock(lock_file: IO[str]) -> None:
+    if sys.platform == "win32":
+        while True:
+            lock_file.seek(0)
+            try:
+                msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
+                return
+            except OSError:
+                time.sleep(0.05)
+    fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+
+
+def _release_file_lock(lock_file: IO[str]) -> None:
+    if sys.platform == "win32":
+        lock_file.seek(0)
+        msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+    else:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
+@contextmanager
+def _periodically_run_tests_lock() -> Iterator[None]:
+    with open(PERIODICALLY_RUN_TESTS_LOCK_PATH, "a+") as lock_file:
+        _acquire_file_lock(lock_file)
+        try:
+            yield
+        finally:
+            _release_file_lock(lock_file)
+
+
+def _read_periodically_run_tests() -> dict[str, str | None]:
+    with _periodically_run_tests_lock():
+        return json.loads(PERIODICALLY_RUN_TESTS_PATH.read_text())
+
+
+def _record_periodic_test_result(test_name: str, last_run: str | None) -> None:
+    with _periodically_run_tests_lock():
+        records = json.loads(PERIODICALLY_RUN_TESTS_PATH.read_text())
+        records[test_name] = last_run
+        with tempfile.NamedTemporaryFile(
+            "w", dir=PERIODICALLY_RUN_TESTS_PATH.parent, delete=False
+        ) as temporary_file:
+            temporary_file.write(json.dumps(records, indent=4) + "\n")
+        os.replace(temporary_file.name, PERIODICALLY_RUN_TESTS_PATH)
+
+
 @dataclass
 class PeriodicallyRunTest:
     test_name: str
@@ -330,10 +390,7 @@ def run_periodically(frequency: timedelta):
     def run_periodically_decorator(test_item):
         @wraps(test_item)
         def test_thing(*args):
-            periodically_run_tests_path = Path(__file__).parent / "periodically_run_tests.json"
-            periodically_run_tests = json.loads(periodically_run_tests_path.read_text())
-
-            last_run = periodically_run_tests.get(test_item.__name__)
+            last_run = _read_periodically_run_tests().get(test_item.__name__)
 
             if last_run is not None and not os.getenv("RUN_ALL_EXPENSIVE_TESTS"):
                 last_run_time = datetime.fromisoformat(last_run) + frequency
@@ -344,16 +401,11 @@ def run_periodically(frequency: timedelta):
 
             try:
                 test_item(*args)
-                periodically_run_tests[test_item.__name__] = datetime.now().isoformat()
-                periodically_run_tests_path.write_text(
-                    json.dumps(periodically_run_tests, indent=4)
-                )
             except Exception:
-                periodically_run_tests[test_item.__name__] = None
-                periodically_run_tests_path.write_text(
-                    json.dumps(periodically_run_tests, indent=4)
-                )
+                _record_periodic_test_result(test_item.__name__, None)
                 raise
+            else:
+                _record_periodic_test_result(test_item.__name__, datetime.now().isoformat())
 
         return test_thing
 

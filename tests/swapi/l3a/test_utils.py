@@ -1,6 +1,6 @@
-import os
 from datetime import datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 import numpy as np
@@ -43,6 +43,7 @@ from imap_l3_processing.swapi.l3a.utils import (
 )
 from tests.spice_test_case import SpiceTestCase
 from tests.swapi._helpers import proton_params
+from tests.test_helpers import with_tempdir
 
 
 def _analytic_speed_km_per_s(voltage: float, mass_kg: float, charge_c: float) -> float:
@@ -170,17 +171,11 @@ class TestMeasurementTimes(TestCase):
 class TestReadL2SwapiData(TestCase):
     """Tests for `read_l2_swapi_data`."""
 
-    def tearDown(self) -> None:
-        if os.path.exists("temp_cdf.cdf"):
-            os.remove("temp_cdf.cdf")
-
-    def test_reading_l2_data_into_model(self):
+    @with_tempdir
+    def test_reading_l2_data_into_model(self, tmp_dir: Path):
         """read_l2_swapi_data parses a CDF into SwapiL2Data, decoding the start time to TT2000 and replacing each variable's FILLVAL entries with NaN."""
-        path = Path("temp_cdf.cdf")
-        if path.exists():
-            os.remove(path)
-
-        temp_cdf = CDF("temp_cdf", "")
+        cdf_path = str(tmp_dir / "temp_cdf")
+        temp_cdf = CDF(cdf_path, "")
         temp_cdf["sci_start_time"] = np.array(["2010-01-01T00:00:46.000"])
         temp_cdf["esa_energy"] = np.array([1, -1e31, 3, 4], dtype=float)
         temp_cdf["swp_coin_rate"] = np.array([5, 6, 7, -1e31], dtype=float)
@@ -195,7 +190,7 @@ class TestReadL2SwapiData(TestCase):
 
         temp_cdf.close()
 
-        actual_swapi_l2_data = read_l2_swapi_data(CDF("temp_cdf.cdf"))
+        actual_swapi_l2_data = read_l2_swapi_data(CDF(f"{cdf_path}.cdf"))
 
         epoch_as_tt2000 = 315576112184000000
         np.testing.assert_array_equal(
@@ -265,13 +260,9 @@ class TestReadMagRtnData(TestCase):
     """Tests for `read_mag_rtn_data`."""
 
     def setUp(self) -> None:
-        self.cdf_path = Path("temp_mag_cdf.cdf")
-        if self.cdf_path.exists():
-            os.remove(self.cdf_path)
-
-    def tearDown(self) -> None:
-        if self.cdf_path.exists():
-            os.remove(self.cdf_path)
+        temporary_directory = TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        self.cdf_path = Path(temporary_directory.name) / "temp_mag_cdf.cdf"
 
     def test_reads_b_rtn_and_epoch_into_mag_data(self):
         """read_mag_rtn_data converts CDF epochs to TT2000 and keeps only the leading three vector components of b_rtn (dropping the magnitude column)."""

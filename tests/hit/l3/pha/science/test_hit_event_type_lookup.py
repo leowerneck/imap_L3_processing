@@ -1,5 +1,5 @@
-import os
 import unittest
+from pathlib import Path
 
 from imap_l3_processing.hit.l3.pha.science.cosine_correction_lookup_table import (
     DetectedRange,
@@ -10,18 +10,14 @@ from imap_l3_processing.hit.l3.pha.science.hit_event_type_lookup import (
     HitEventTypeLookup,
     Rule,
 )
+from tests.test_helpers import with_tempdir
 
 
 class TestHitEventTypeLookup(unittest.TestCase):
-    def setUp(self):
-        self.fake_lookup_path = "test_lookup.csv"
-
-    def tearDown(self):
-        if os.path.exists(self.fake_lookup_path):
-            os.remove(self.fake_lookup_path)
-
-    def test_hit_event_type_lookup_from_csv(self):
-        with open(self.fake_lookup_path, "w") as csvfile:
+    @with_tempdir
+    def test_hit_event_type_lookup_from_csv(self, tmp_dir: Path):
+        fake_lookup_path = tmp_dir / "test_lookup.csv"
+        with open(fake_lookup_path, "w") as csvfile:
             csvfile.write(
                 "\n".join(  # noqa: FLY002
                     [
@@ -35,7 +31,7 @@ class TestHitEventTypeLookup(unittest.TestCase):
                 )
             )
 
-        lookup = HitEventTypeLookup.from_csv(self.fake_lookup_path)
+        lookup = HitEventTypeLookup.from_csv(fake_lookup_path)
         self.assertEqual(4, len(lookup._rules))
 
         Range2A = DetectedRange(DetectorRange.R2, DetectorSide.A)

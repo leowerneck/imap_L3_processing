@@ -12,7 +12,7 @@ venv
 dist
 
 .DS_Store
-/tests/scripts/csv_test_file.csv
+/tests/periodically_run_tests.json.lock
 imap_l3_processing/glows/l3d/science/data_ancillary
 imap_l3_processing/glows/l3d/science/data_l3b
 imap_l3_processing/glows/l3d/science/data_l3c

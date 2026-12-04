@@ -1,4 +1,3 @@
-import os
 import unittest
 from dataclasses import fields
 from datetime import datetime, timedelta
@@ -23,14 +22,6 @@ from tests.test_helpers import (
 
 
 class TestModels(unittest.TestCase):
-    def setUp(self):
-        if os.path.exists("test_cdf.cdf"):
-            os.remove("test_cdf.cdf")
-
-    def tearDown(self):
-        if os.path.exists("test_cdf.cdf"):
-            os.remove("test_cdf.cdf")
-
     @with_tempdir
     def test_codice_hi_l2_data_read_from_instrument_team_cdf(self, tempdir):
         l2_path = get_test_data_path("codice/imap_codice_l2_hi-direct-events_20250814_v001.cdf")

@@ -1,6 +1,8 @@
+import hashlib
 import json
 import os
 import shutil
+import unittest
 from collections import defaultdict
 from collections.abc import Callable
 from pathlib import Path
@@ -19,7 +21,23 @@ from requests import Response
 
 from imap_l3_processing.glows.l3bc.models import OMNI2_URL
 from imap_l3_processing.utils import get_version_from_query_result
-from tests.test_helpers import create_mock_query_results
+from tests.test_helpers import create_mock_query_results, get_run_local_data_path
+
+
+def integration_test_dir_name(test_case: unittest.TestCase) -> str:
+    test_id = test_case.id()
+    method_name = test_id.rsplit(".", 1)[-1]
+    return f"{method_name[:40]}-{hashlib.sha256(test_id.encode()).hexdigest()[:8]}"
+
+
+def get_integration_data_dir(test_case: unittest.TestCase) -> Path:
+    """Give every integration test its own persistent DATA_DIR under run_local_input_data.
+
+    The directory is named `<first 40 characters of the test method name>-<first 8 hex characters
+    of the sha256 of the full test id>`, so it is short, readable, unique per test, and the same
+    under unittest, pytest and inside the GLOWS Docker container.
+    """
+    return get_run_local_data_path("integration") / integration_test_dir_name(test_case)
 
 
 class ImapQueryPatcher:

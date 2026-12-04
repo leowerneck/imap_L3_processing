@@ -74,4 +74,4 @@ jobs:
           else
             paths=("tests/${{ matrix.instrument }}")
           fi
-          uv run pytest "${paths[@]}"
+          uv run pytest -n auto "${paths[@]}"

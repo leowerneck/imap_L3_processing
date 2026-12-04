@@ -10,12 +10,14 @@ from spacepy.pycdf import CDF
 
 import imap_l3_data_processor
 import tests
-from tests.integration.integration_test_helpers import mock_imap_data_access
-from tests.test_helpers import get_run_local_data_path, get_test_data_path
+from tests.integration.integration_test_helpers import (
+    get_integration_data_dir,
+    mock_imap_data_access,
+)
+from tests.test_helpers import get_test_data_path
 
 INTEGRATION_DATA_DIR = Path(tests.integration.__file__).parent / "test_data/codice"
 CODICE_TEST_DATA_DIR = get_test_data_path("codice")
-OUTPUT_DIR = get_run_local_data_path("codice_integration")
 
 
 class CodiceProcessorIntegration(unittest.TestCase):
@@ -35,7 +37,7 @@ class CodiceProcessorIntegration(unittest.TestCase):
             mass_coefficient_path,
         ]
 
-        with mock_imap_data_access(OUTPUT_DIR, input_files):
+        with mock_imap_data_access(get_integration_data_dir(self), input_files):
             logging.basicConfig(
                 force=True,
                 level=logging.INFO,
@@ -89,7 +91,7 @@ class CodiceProcessorIntegration(unittest.TestCase):
             / "imap_codice_l3a_lo-partial-densities-25ccf871_20260301_v001.json",
             INTEGRATION_DATA_DIR / "imap_codice_l3a_lo-sw-ratios-25ccf871_20260301_v001.json",
         ]
-        with mock_imap_data_access(OUTPUT_DIR, input_files):
+        with mock_imap_data_access(get_integration_data_dir(self), input_files):
 
             def run_processor(descriptor: str, dependency_file: str):
                 mock_arguments = Mock()
@@ -147,7 +149,7 @@ class CodiceProcessorIntegration(unittest.TestCase):
         )
         dependency_json = processing_input.serialize()
 
-        with mock_imap_data_access(OUTPUT_DIR, input_files):
+        with mock_imap_data_access(get_integration_data_dir(self), input_files):
             for species in ("hplus", "heplus", "heplusplus", "oplus6"):
                 with self.subTest(species=species):
                     descriptor = f"lo-{species}-3d-distribution"
@@ -179,7 +181,7 @@ class CodiceProcessorIntegration(unittest.TestCase):
             / "imap_codice_l3-hi-mass-correction-lut-truncated_20251008_v001.xlsx",
             INTEGRATION_DATA_DIR / "imap_codice_l3a_hi-direct-events-e968219e_20260831_v001.json",
         ]
-        with mock_imap_data_access(OUTPUT_DIR, input_files):
+        with mock_imap_data_access(get_integration_data_dir(self), input_files):
             mock_arguments = Mock()
             mock_arguments.instrument = "codice"
             mock_arguments.data_level = "l3a"
@@ -208,7 +210,7 @@ class CodiceProcessorIntegration(unittest.TestCase):
             INTEGRATION_DATA_DIR / "imap_mag_l1d_norm-dsrf_20260120_v002.cdf",
             INTEGRATION_DATA_DIR / "imap_mag_l2_norm-dsrf_20260120_v002.cdf",
         ]
-        with mock_imap_data_access(OUTPUT_DIR, input_files):
+        with mock_imap_data_access(get_integration_data_dir(self), input_files):
             mock_arguments = Mock()
             mock_arguments.instrument = "codice"
             mock_arguments.data_level = "l3b"

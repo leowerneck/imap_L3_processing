@@ -1,4 +1,3 @@
-import os
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -9,17 +8,10 @@ from imap_l3_processing.hit.l3 import models
 from imap_l3_processing.hit.l3.models import HitDirectEventDataProduct, HitL1Data
 from imap_l3_processing.models import DataProductVariable, InputMetadata
 from tests.swapi.cdf_model_test_case import CdfModelTestCase
+from tests.test_helpers import with_tempdir
 
 
 class TestModels(CdfModelTestCase):
-    def setUp(self) -> None:
-        if os.path.exists("test_cdf.cdf"):
-            os.remove("test_cdf.cdf")
-
-    def tearDown(self) -> None:
-        if os.path.exists("test_cdf.cdf"):
-            os.remove("test_cdf.cdf")
-
     def test_direct_events_to_data_product_variables_with_multiple_events(self):
         input_metadata = InputMetadata(
             instrument="HIT",
@@ -198,7 +190,8 @@ class TestModels(CdfModelTestCase):
                 expected_variable.record_varying,
             )
 
-    def test_hit_l1_data_read_from_cdf(self):
+    @with_tempdir
+    def test_hit_l1_data_read_from_cdf(self, tmp_dir: Path):
         expected_epochs = np.array(
             [
                 datetime(year=2020, month=1, day=1),
@@ -207,7 +200,7 @@ class TestModels(CdfModelTestCase):
         )
         expected_raw_binaries = ["10101011", "10101001010101"]
 
-        pathname = "test_cdf"
+        pathname = str(tmp_dir / "test_cdf")
         with CDF(pathname, "") as cdf:
             cdf["epoch"] = expected_epochs
             cdf["pha_raw"] = expected_raw_binaries

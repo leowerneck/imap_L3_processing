@@ -1,4 +1,3 @@
-import os
 import subprocess
 import sys
 import unittest
@@ -10,22 +9,21 @@ from imap_data_access import (
 )
 
 import imap_l3_processing
-from tests.integration.integration_test_helpers import mock_imap_data_access
+from tests.integration.integration_test_helpers import (
+    get_integration_data_dir,
+    mock_imap_data_access,
+)
 from tests.test_helpers import (
     get_integration_test_data_path,
-    get_run_local_data_path,
     get_test_data_path,
     run_periodically,
 )
-
-SWE_OUTPUT_DATA_DIR = get_run_local_data_path("swe_integration")
 
 
 class SweProcessorIntegration(unittest.TestCase):
     @run_periodically(timedelta(days=7))
     def test_swe_processor_with_local_data(self):
         root_dir = Path(imap_l3_processing.__file__).parent.parent
-        os.chdir(root_dir)
 
         swe_test_data_dir = get_test_data_path("swe")
         spice_test_data_dir = get_integration_test_data_path("spice")
@@ -46,7 +44,7 @@ class SweProcessorIntegration(unittest.TestCase):
             spice_test_data_dir / "imap_dps_2025_359_2026_131_002.ah.bc",
         ]
 
-        with mock_imap_data_access(SWE_OUTPUT_DATA_DIR, input_files):
+        with mock_imap_data_access(get_integration_data_dir(self), input_files):
             result = subprocess.run(
                 [
                     sys.executable,
@@ -65,6 +63,7 @@ class SweProcessorIntegration(unittest.TestCase):
                     "imap_swe_l3_sci-9ad0ccff_20260120_v009.json",
                 ],
                 check=False,
+                cwd=root_dir,
             )
 
             expected_file_path = ScienceFilePath(

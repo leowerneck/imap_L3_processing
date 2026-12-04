@@ -1,5 +1,4 @@
 import json
-import os
 import shutil
 import sys
 import tempfile
@@ -82,11 +81,21 @@ from tests.test_helpers import (
 
 MODULE = "imap_l3_processing.glows.glows_processor"
 
+L3D_TOOLKIT_OUTPUT_DIRECTORY_NAMES = ("data_l3b", "data_l3c", "data_l3d", "data_l3d_txt")
+
+
+def _remove_l3d_toolkit_outputs() -> None:
+    for directory_name in L3D_TOOLKIT_OUTPUT_DIRECTORY_NAMES:
+        directory = PATH_TO_L3D_TOOLKIT / directory_name
+        if directory.exists():
+            shutil.rmtree(directory)
+
 
 class TestGlowsProcessor(unittest.TestCase):
     def setUp(self):
         self.l3bc_initializer_patcher = patch(f"{MODULE}.GlowsL3BCInitializer.get_crs_to_process")
         self.mock_l3bc_initializer = self.l3bc_initializer_patcher.start()
+        self.addCleanup(self.l3bc_initializer_patcher.stop)
 
         self.mock_external_deps = Mock()
         self.mock_l3bc_initializer.return_value = GlowsL3BCInitializerData(
@@ -99,10 +108,12 @@ class TestGlowsProcessor(unittest.TestCase):
 
         self.l3d_initializer_patcher = patch(f"{MODULE}.GlowsL3DInitializer")
         self.mock_l3d_initializer = self.l3d_initializer_patcher.start()
+        self.addCleanup(self.l3d_initializer_patcher.stop)
         self.mock_l3d_initializer.should_process_l3d.return_value = None
 
         self.mock_l3e_initializer_patcher = patch(f"{MODULE}.GlowsL3EInitializer")
         self.mock_l3e_initializer = self.mock_l3e_initializer_patcher.start()
+        self.addCleanup(self.mock_l3e_initializer_patcher.stop)
         self.mock_l3e_initializer.get_repointings_to_process.return_value = (
             GlowsL3EInitializerOutput(
                 dependencies=Mock(),
@@ -122,22 +133,18 @@ class TestGlowsProcessor(unittest.TestCase):
 
         self.fetch_reprocess_info_patcher = patch(f"{MODULE}.fetch_reprocess_info")
         self.mock_fetch_reprocess_info = self.fetch_reprocess_info_patcher.start()
+        self.addCleanup(self.fetch_reprocess_info_patcher.stop)
         self.mock_reprocess_info = self.mock_fetch_reprocess_info.return_value
 
-    def tearDown(self):
-        self.l3bc_initializer_patcher.stop()
-        self.l3d_initializer_patcher.stop()
-        self.mock_l3e_initializer_patcher.stop()
-        self.fetch_reprocess_info_patcher.stop()
-
-        if os.path.exists(PATH_TO_L3D_TOOLKIT / "data_l3b"):
-            shutil.rmtree(PATH_TO_L3D_TOOLKIT / "data_l3b")
-        if os.path.exists(PATH_TO_L3D_TOOLKIT / "data_l3c"):
-            shutil.rmtree(PATH_TO_L3D_TOOLKIT / "data_l3c")
-        if os.path.exists(PATH_TO_L3D_TOOLKIT / "data_l3d"):
-            shutil.rmtree(PATH_TO_L3D_TOOLKIT / "data_l3d")
-        if os.path.exists(PATH_TO_L3D_TOOLKIT / "data_l3d_txt"):
-            shutil.rmtree(PATH_TO_L3D_TOOLKIT / "data_l3d_txt")
+    def redirect_l3d_json_outputs_to_temp_dir(self) -> None:
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        patcher = patch(
+            "imap_l3_processing.glows.l3d.utils.PATH_TO_L3D_TOOLKIT",
+            Path(temporary_directory.name),
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     @patch("imap_l3_processing.glows.glows_processor.GlowsL3BCInitializer")
     @patch("imap_l3_processing.glows.glows_processor.GlowsL3ADependencies")
@@ -1107,6 +1114,7 @@ class TestGlowsProcessor(unittest.TestCase):
     def test_process_l3d_adds_parent_file_names_to_output(
         self, mock_spicepy, mock_run, mock_rename_l3d_text_output, mock_save_data
     ):
+        self.redirect_l3d_json_outputs_to_temp_dir()
         mock_spicepy.ktotal.return_value = 0
         l3b_path_1 = get_test_data_path("glows/imap_glows_l3b_ion-rate-profile_20100422_v011.cdf")
         l3b_path_2 = get_test_data_path("glows/imap_glows_l3b_ion-rate-profile_20100519_v011.cdf")
@@ -1207,6 +1215,7 @@ class TestGlowsProcessor(unittest.TestCase):
     def test_process_l3d_handles_unexpected_exception_from_science(
         self, mock_convert_json_to_l3d, mock_run, mock_os, _, __
     ):
+        self.redirect_l3d_json_outputs_to_temp_dir()
         ancillary_files = {
             "pipeline_settings": get_test_data_path(
                 "glows/l3d_drift_test/imap_glows_pipeline-settings-l3bcde_20100101_v006.json"
@@ -1272,6 +1281,8 @@ class TestGlowsProcessor(unittest.TestCase):
     @patch("imap_l3_processing.glows.glows_processor.shutil")
     @patch("imap_l3_processing.glows.glows_processor.save_data")
     def test_process_glows_l3d_drift(self, mock_save_data, _):
+        _remove_l3d_toolkit_outputs()
+        self.addCleanup(_remove_l3d_toolkit_outputs)
         l3d_drift_test_data = get_test_data_path("glows/l3d_drift_test")
         lyman_alpha_composite = l3d_drift_test_data / "lyman_alpha_composite.nc"
         expected_cr = 2098

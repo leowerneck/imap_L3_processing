@@ -41,6 +41,8 @@ from imap_l3_processing.glows.l3e.glows_l3e_utils import GlowsL3eVersionsForRepo
 from imap_l3_processing.models import InputMetadata, VersionMap
 from imap_l3_processing.utils import save_data
 from tests.integration.integration_test_helpers import (
+    get_integration_data_dir,
+    integration_test_dir_name,
     mock_imap_data_access,
     run_istp_compliance_check,
 )
@@ -53,7 +55,6 @@ from tests.test_helpers import (
     with_tempdir,
 )
 
-GLOWS_INTEGRATION_DATA_DIR = get_run_local_data_path("glows_l3bcde_integration_data_dir")
 INTEGRATION_TEST_DATA = Path(__file__).parent / "test_data"
 GLOWS_TEST_DATA = get_test_data_path("glows")
 
@@ -98,8 +99,11 @@ def run_test_in_docker(test_to_run: Callable):
             print(f"Built docker container: {image_hash}")
 
             # Bind mounts fail if the source directory does not exist, e.g. in a fresh checkout
-            for mounted_dir in ["temp_cdf_data", "run_local_input_data"]:
-                (l3_processing_dir / mounted_dir).mkdir(exist_ok=True)
+            (l3_processing_dir / "run_local_input_data").mkdir(exist_ok=True)
+            host_temp_cdf_dir = (
+                l3_processing_dir / "temp_cdf_data" / integration_test_dir_name(self)
+            )
+            host_temp_cdf_dir.mkdir(parents=True, exist_ok=True)
 
             args = [
                 "docker",
@@ -108,7 +112,7 @@ def run_test_in_docker(test_to_run: Callable):
                 "--platform",
                 "linux/amd64",
                 "--mount",
-                f"type=bind,src={l3_processing_dir}/temp_cdf_data,dst=/temp_cdf_data",
+                f"type=bind,src={host_temp_cdf_dir},dst=/temp_cdf_data",
                 "--mount",
                 f"type=bind,src={l3_processing_dir}/run_local_input_data,dst=/run_local_input_data",
             ]
@@ -383,7 +387,7 @@ class TestGlowsProcessorIntegration(unittest.TestCase):
             INTEGRATION_TEST_DATA / "spice" / "de440.bsp",
             INTEGRATION_TEST_DATA / "spice" / "imap_recon_20250415_20260415_v01.bsp",
         ]
-        with mock_imap_data_access(GLOWS_INTEGRATION_DATA_DIR, input_files):
+        with mock_imap_data_access(get_integration_data_dir(self), input_files):
             logging.basicConfig(
                 force=True,
                 level=logging.INFO,
@@ -570,9 +574,7 @@ class TestGlowsProcessorIntegration(unittest.TestCase):
             format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
         )
 
-        with mock_imap_data_access(
-            get_run_local_data_path("glows_reprocessing"), l3bcde_input_files
-        ):
+        with mock_imap_data_access(get_integration_data_dir(self), l3bcde_input_files):
             processing_input = ProcessingInputCollection(
                 RepointInput("imap_2026_090_01.repoint"),
                 AncillaryInput("imap_glows_force-reprocessing-config_20250101_v000.csv"),
@@ -644,7 +646,7 @@ class TestGlowsProcessorIntegration(unittest.TestCase):
         l2_paths = list(prod_data_folder.rglob("*.cdf"))
         input_files = l2_paths + ancillary_file_paths
 
-        l3a_integration_data_dir = get_run_local_data_path("glows_l3a_with_prod_l2")
+        l3a_integration_data_dir = get_integration_data_dir(self) / "l3a"
         with mock_imap_data_access(l3a_integration_data_dir, input_files):
             for i, l2_path in enumerate(l2_paths):
                 l2_science_file_path = ScienceFilePath(l2_path)
@@ -716,9 +718,7 @@ class TestGlowsProcessorIntegration(unittest.TestCase):
         )
 
         input_paths = l3bcde_ancillary_inputs + l3a_inputs + repoint_file_path + lo_l1b_inputs
-        with mock_imap_data_access(
-            get_run_local_data_path("glows_l3bcde_with_prod_l2"), input_paths
-        ):
+        with mock_imap_data_access(get_integration_data_dir(self) / "l3bcde", input_paths):
             processing_input = ProcessingInputCollection(
                 RepointInput("imap_2026_139_01.repoint"),
                 AncillaryInput("imap_glows_force-reprocessing-config_20250101_v000.csv"),

@@ -1,4 +1,3 @@
-import os
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -23,21 +22,17 @@ from tests.test_helpers import get_test_data_folder, with_tempdir
 
 
 class TestUtils(unittest.TestCase):
-    def setUp(self):
-        if os.path.exists("imap_hi_l1c_pointing-set_20250101-repoint01111_v000.cdf"):
-            os.remove("imap_hi_l1c_pointing-set_20250101-repoint01111_v000.cdf")
-
-    def tearDown(self):
-        if os.path.exists("imap_hi_l1c_pointing-set_20250101-repoint01111_v000.cdf"):
-            os.remove("imap_hi_l1c_pointing-set_20250101-repoint01111_v000.cdf")
-
-    def test_read_l1c_data(self):
+    @with_tempdir
+    def test_read_l1c_data(self, tmp_dir: Path):
         rng = np.random.default_rng()
-        pathname = "imap_hi_l1c_pointing-set_20250101-repoint01111_v000.cdf"
+        file_name = "imap_hi_l1c_pointing-set_20250101-repoint01111_v000.cdf"
 
         cases = ["exposure_times", "exposure_time"]
 
         for exposure_time_var_name in cases:
+            case_dir = tmp_dir / exposure_time_var_name
+            case_dir.mkdir()
+            pathname = str(case_dir / file_name)
             with CDF(pathname, "") as cdf:
                 epoch = np.array([datetime(2000, 1, 2)])
                 epoch_delta = np.array([1_000_000_000])
@@ -68,8 +63,6 @@ class TestUtils(unittest.TestCase):
                     np.testing.assert_array_equal(energy_step, result.esa_energy_step)
                     np.testing.assert_array_equal(hae_longitude, result.hae_longitude)
                     np.testing.assert_array_equal(hae_latitude, result.hae_latitude)
-
-            self.tearDown()
 
     def test_read_hi_l1c_fill_values_create_nan_data(self):
         path = (

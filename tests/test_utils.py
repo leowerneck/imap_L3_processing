@@ -1,4 +1,3 @@
-import os
 import tempfile
 from datetime import date, datetime
 from pathlib import Path
@@ -51,14 +50,6 @@ from tests.test_helpers import (
 
 
 class TestUtils(TestCase):
-    def setUp(self) -> None:
-        if os.path.exists("test_cdf.cdf"):
-            os.remove("test_cdf.cdf")
-
-    def tearDown(self) -> None:
-        if os.path.exists("test_cdf.cdf"):
-            os.remove("test_cdf.cdf")
-
     @patch("imap_l3_processing.utils.ImapAttributeManager")
     @patch("imap_l3_processing.utils.date")
     @patch("imap_l3_processing.utils.write_cdf")
@@ -563,9 +554,10 @@ class TestUtils(TestCase):
         returned = download_external_dependency(expected_url, expected_filename)
         self.assertIsNone(returned)
 
-    def test_read_l1d_mag_data(self):
-        file_name_as_str = "test_cdf.cdf"
-        file_name_as_path = Path(file_name_as_str)
+    @with_tempdir
+    def test_read_l1d_mag_data(self, tmp_dir: Path):
+        file_name_as_path = tmp_dir / "test_cdf.cdf"
+        file_name_as_str = str(file_name_as_path)
 
         epoch = np.array([datetime(2010, 1, 1, 0, 0, 46)])
         vectors_with_magnitudes = np.array(
